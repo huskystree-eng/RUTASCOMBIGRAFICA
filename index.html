@@ -325,7 +325,7 @@ async function loadXlsx(file){try{
  const np=merge?{...P}:{};rutas.forEach(ru=>{delete np[ru];const l=Object.keys(ord).filter(k=>k.startsWith(ru+'|')).sort((a,b)=>ord[a]-ord[b]).map(k=>k.slice(ru.length+1));if(l.length)np[ru]=l});P=np;
  const cat=getCat(cur);fin.forEach(r=>{if(r.promo&&!cat.promos.some(p=>p.marca===r.marca&&p.txt===r.promo))cat.promos.push({marca:r.marca,txt:r.promo,desde:r.desde||(VG[r.marca]||[])[0]||'',hasta:r.hasta||(VG[r.marca]||[])[1]||''});if(r.tipo&&!cat.mats.some(m=>fx(m)===fx(r.tipo)))cat.mats.push(r.tipo)});
  BASE={rutas:allR,recs:allRecs,addr:allAddr,main:allR.filter(r=>!/^otras/i.test(r)),cat,dir:cur.dir||{}};ED={};SV('ed',ED);D=buildD();if(!merge){skip={};SV('skip',skip);AD={}}done=nd;RL={};
- if(!(merge&&D.rutas.includes(route)))route=rutas[0];if(sRoute&&!mainR().includes(sRoute)){sRoute=null;SV('sroute',null)}fitNext=true;
+ if(!(merge&&D.rutas.includes(route)))route=rutas[0];if(sRoute&&!empR().includes(sRoute)){sRoute=null;SV('sroute',null)}fitNext=true;
  SV('data',BASE);SV('done',done);SV('geo2',geo);SV('plan',P);SV('ad',AD);fillBrands();
  const st=new Set(fin.map(r=>r.cr)),sc=[...st].filter(c=>!geo[c]).length;
  $('st').textContent='Cargado'+(merge?' (agregado a lo existente)':'')+': '+st.size+' tiendas, '+fin.length+' espacios, '+rutas.length+' ruta(s): '+rutas.join(', ')+'. '+(nameCr.size?nameCr.size+' tienda(s) reconocida(s) por nombre. ':'')+(newCr.size?newCr.size+' tienda(s) nueva(s) sin CR (se les asignó un código). ':'')+(sc?sc+' sin coordenadas (se navegan con Google Maps). ':'')+(bad?bad+' coordenadas inválidas ignoradas. ':'');
@@ -451,7 +451,7 @@ const ordL=ru=>{const m=new Map();D.recs.filter(r=>r.ruta===ru).forEach(r=>{if(!
 let SO=LS('sord')||{},sOrd=false;
 const ordS=ru=>{const l=ordL(ru),h=l.map(s=>s.cr).join(','),o=SO[ru];if(!o||o.h!==h)return l;const ix=c=>{const i=o.o.indexOf(c);return i<0?9999:i};return l.slice().sort((a,b)=>ix(a.cr)-ix(b.cr))};
 const saveSO=(ru,o)=>{SO[ru]={h:ordL(ru).map(s=>s.cr).join(','),o};SV('sord',SO)};
-const hdl=x=>!!done[x.id]||!!skip[phk(x)],mainR=()=>D.main||D.rutas;
+const hdl=x=>!!done[x.id]||!!skip[phk(x)],mainR=()=>D.main||D.rutas; const empR=()=>{const m=mainR();return!m.includes('Otras tiendas')&&D.rutas.includes('Otras tiendas')&&D.recs.some(r=>r.ruta==='Otras tiendas')?m.concat('Otras tiendas'):m};
 var OA={};const owm=()=>LS('ow')||{},fOA=t=>{try{return new Date(t).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return''}};
 const othD=x=>{const k=phk(x),o=OA[k];return !!o&&o.s==='hecho'&&!owm()[k]&&!done[x.id]&&!PH[k+'|a']&&!PH[k+'|d']},hdx=x=>hdl(x)||othD(x);
 async function pullOthers(){if(!CLOUD||admOk||!LS('who')||!navigator.onLine)return;try{const r=await(await sb('/rest/v1/avance?select=key,empleado,estado,updated_at&estado=in.(hecho,en_proceso)&empleado=neq.'+encodeURIComponent(LS('who'))+'&order=updated_at.desc&limit=1000')).json();if(!Array.isArray(r))return;const n={};r.forEach(x=>{n[x.key]={e:x.empleado,s:x.estado,t:x.updated_at}});if(JSON.stringify(n)!==JSON.stringify(OA)){OA=n;if(sMode()){const c=D.recs.filter(r=>r.cr===sCur&&r.ruta===sRoute);if(c.length&&c.every(othD))sCur=null;render()}}}catch(e){}}
@@ -465,9 +465,9 @@ function askPin(){const l=LS('pinlock')||{n:0,t:0};if(Date.now()<l.t){alert('Dem
 async function setMode(m){if(m==='f'&&!admOk&&!(await(CLOUD?askLogin():askPin())))return;if(m==='s'){admOk=false;try{sessionStorage.removeItem('adm')}catch(e){}}mode=m;SV('mode',m);render()}
 function drawSimple(){const el=$('sm');
 if(CLOUD&&!LS('who')){el.innerHTML='<div class="hero"><img src="'+MASCOT+'" alt=""><h2>Recorrido Lonas P12<small>COMBIGRÁFICA</small></h2></div><p>¿Cómo te llamas? (aparecerá en el informe)</p><input id="wn" placeholder="Tu nombre" style="width:100%;padding:14px;font-size:18px;border-radius:10px;border:1px solid var(--bd)"><button class="big g" data-s="name">Continuar</button><p style="text-align:center"><a href="#" data-s="full" class="lk">🔒 Administrador</a></p>';return}
- if(!sRoute||!mainR().includes(sRoute)){const any=D.recs.some(x=>hdx(x)||PH[phk(x)+'|a']||PH[phk(x)+'|d']);
+ if(!sRoute||!empR().includes(sRoute)){const any=D.recs.some(x=>hdx(x)||PH[phk(x)+'|a']||PH[phk(x)+'|d']);
 
-  el.innerHTML='<div class="hero"><img src="'+MASCOT+'" alt=""><h2>Recorrido Lonas P12<small>COMBIGRÁFICA</small></h2></div><p>¿Qué ruta vas a hacer hoy?</p>'+mainR().map((ru,ix)=>{const l=ordL(ru),h=l.filter(s=>s.sp.every(hdx)).length;return'<button class="big rt rc'+(ix%4)+'" data-s="r:'+esc(ru)+'">'+esc(ru.replace(/^Ruta /,'').toUpperCase())+'<small>'+h+' de '+l.length+' tiendas listas</small><i class="pb"><b style="width:'+(l.length?Math.round(100*h/l.length):0)+'%"></b></i></button>'}).join('')+(any?'<button class="big g" data-s="send">📤 Enviar informe</button>':'')+'<p style="text-align:center"><a href="#" data-s="full" class="lk">🔒 Administrador</a></p>';return}
+  el.innerHTML='<div class="hero"><img src="'+MASCOT+'" alt=""><h2>Recorrido Lonas P12<small>COMBIGRÁFICA</small></h2></div><p>¿Qué ruta vas a hacer hoy?</p>'+empR().map((ru,ix)=>{const l=ordL(ru),h=l.filter(s=>s.sp.every(hdx)).length;return'<button class="big rt rc'+(ix%4)+'" data-s="r:'+esc(ru)+'">'+esc(ru.replace(/^Ruta /,'').toUpperCase())+'<small>'+h+' de '+l.length+' tiendas listas</small><i class="pb"><b style="width:'+(l.length?Math.round(100*h/l.length):0)+'%"></b></i></button>'}).join('')+(any?'<button class="big g" data-s="send">📤 Enviar informe</button>':'')+'<p style="text-align:center"><a href="#" data-s="full" class="lk">🔒 Administrador</a></p>';return}
  const list=ordS(sRoute),tot=list.length,hn=list.filter(s=>s.sp.every(hdx)).length;let cur=list.find(s=>s.cr===sCur)||list.find(s=>!s.sp.every(hdx));
  let h='<div class="topb"><button class="sm" data-s="home">← Rutas</button><b>'+esc(sRoute.replace(/^Ruta /,'').toUpperCase())+'</b><span>'+hn+'/'+tot+'</span></div><div class="bar2"><i style="width:'+(tot?100*hn/tot:0)+'%"></i></div><button class="sm" data-s="ord" style="width:100%;margin:2px 0 6px">↕ Ordenar ruta</button>';
  if(sOrd){h+='<div class="card2"><b>↕ Ordenar ruta</b><div class="addr">Mueve las tiendas con ▲ ▼ o ⤒ (pasar al primer lugar). Solo cambia el orden en tu celular.</div></div>'+list.map((s,n)=>'<div class="sr"><span class="sn">'+(n+1)+'. '+(s.sp.every(hdx)?'✅ ':'')+'<b>'+esc(s.tienda)+'</b> <small>'+esc(s.mpo)+'</small></span><button data-s="otop:'+s.cr+'">⤒</button><button data-s="oup:'+s.cr+'">▲</button><button data-s="odn:'+s.cr+'">▼</button></div>').join('')+'<button class="big g" data-s="ordx">✅ Listo</button><div style="text-align:center"><a href="#" class="lk" data-s="ores">Volver al orden original</a></div>';el.innerHTML=h;return}
@@ -780,7 +780,7 @@ function applyCfg(c){const old={};D.recs.forEach(r=>{if(done[r.id])old[phk(r)]=1
  BASE=c.base;ED={};SV('ed',ED);SV('data',BASE);P=c.plan||{};SV('plan',P);AD=c.ad||{};SV('ad',AD);D=buildD();
  const nd={};D.recs.forEach(r=>{if(old[phk(r)])nd[r.id]=true});done=nd;SV('done',done);
  Object.keys(geo).forEach(k=>{if(geo[k].src==='manual')delete geo[k]});Object.assign(geo,c.geo||{});SV('geo2',geo);
- if(!D.rutas.includes(route))route=D.rutas[0];if(sRoute&&!mainR().includes(sRoute)){sRoute=null;SV('sroute',null)}sCur=null;fitNext=true}
+ if(!D.rutas.includes(route))route=D.rutas[0];if(sRoute&&!empR().includes(sRoute)){sRoute=null;SV('sroute',null)}sCur=null;fitNext=true}
 function schedPublish(){clearTimeout(pubT);pubT=setTimeout(()=>publish(),3000)}
 async function publish(manual){if(!CLOUD||!admOk)return;try{const tk=await token();if(!tk)throw new Error('Inicia sesión como administrador');
  const v=Date.now(),mg={};Object.keys(geo).forEach(k=>{if(geo[k].src==='manual')mg[k]=geo[k]});
