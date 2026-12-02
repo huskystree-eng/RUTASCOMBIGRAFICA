@@ -133,7 +133,7 @@ h3{font-family:PopB,system-ui}
 <select id="bf"><option value="">Todas</option><option>Heineken</option><option>Modelo</option><option>Kof</option></select>
 </div>
 <div class="tools">
-<button id="ms">👤 Modo simple</button><button id="pdfb">🖨 PDF</button><button id="clr">🗑 Borrar progreso</button><button id="eb">✏️ Editar rutas</button><button id="xl">📥 Cargar Excel</button><button id="xd">🏬 Directorio de tiendas</button><button id="xe">📤 Bajar Excel</button><button id="pnb">📊 Seguimiento</button><button id="pub">☁️ Publicar</button><button id="gh">⚙️ GitHub</button><button id="rp">📸 Informe con fotos</button><button id="mt">🧰 Material</button><button id="orig">♻ Originales</button><input type="file" id="xf" accept=".xlsx,.xls" hidden><input type="file" id="xdf" accept=".xlsx,.xls" hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<button id="ms">👤 Modo simple</button><button id="pdfb">🖨 PDF</button><button id="pdfm">📄 PDF por medida y promoción</button><button id="clr">🗑 Borrar progreso</button><button id="eb">✏️ Editar rutas</button><button id="xl">📥 Cargar Excel</button><button id="xd">🏬 Directorio de tiendas</button><button id="xe">📤 Bajar Excel</button><button id="pnb">📊 Seguimiento</button><button id="pub">☁️ Publicar</button><button id="gh">⚙️ GitHub</button><button id="rp">📸 Informe con fotos</button><button id="mt">🧰 Material</button><button id="orig">♻ Originales</button><input type="file" id="xf" accept=".xlsx,.xls" hidden><input type="file" id="xdf" accept=".xlsx,.xls" hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden>
 </div>
 <div class="tools">
 <button id="vw">🗺️ Mapa</button><button id="gmr">🧭 Ruta en Google Maps</button><button id="plan">🧭 Trazar ruta</button><button id="gps">📍 Activar GPS</button><button id="near">Más cercanas</button><button id="hd">Ocultar hechas</button><button id="geoall">Ubicar tiendas</button><button id="csv">Exportar avance</button>
@@ -656,11 +656,56 @@ async function makePdf(rutas){const{jsPDF}=window.jspdf,doc=new jsPDF({orientati
   doc.setFillColor(214,0,127);doc.roundedRect(M,PHt-26,736,16,4,4,'F');doc.setFontSize(7.5);doc.setTextColor(255,255,255);doc.text('COMBIGRÁFICA · '+cur,M+10,PHt-15.5);doc.setTextColor(255,235,0);doc.text('Pág. '+i+' de '+N,PW-M-10,PHt-15.5,{align:'right'})}
  const d=new Date(),p=n=>String(n).padStart(2,'0'),name='Recorrido_'+(rutas.length===1?rutas[0].replace(/\s+/g,'_'):'Rutas')+'_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'.pdf',a=document.createElement('a');
  a.href=URL.createObjectURL(doc.output('blob'));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1000);return'PDF descargado en tu dispositivo: '+name+' ('+N+' páginas, '+total+' tiendas)'}
+/* PDF "por medida y promoción": cada ruta -> promoción (marca) -> medida -> tabla de tiendas */
+function pdfMedDoc(rutas){const{jsPDF}=window.jspdf,doc=new jsPDF({orientation:'portrait',unit:'pt',format:'letter'}),PW=612,PHt=792,M=36,W=PW-2*M,BOT=PHt-46,RH=15,
+ MS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],
+ nm=s=>String(s||'').replace(/[×X]/g,'x').replace(/\s+/g,' ').trim(),nums=m=>(m.match(/\d+(?:\.\d+)?/g)||[]).map(Number),
+ vig=x=>{if(x.vigencia)return String(x.vigencia).trim();const a=x.desde||(VG[x.marca]||[])[0],b=x.hasta||(VG[x.marca]||[])[1];if(!a||!b)return'';const f=s=>(+s.slice(8))+' de '+MS[+s.slice(5,7)-1];return'del '+f(a)+' al '+f(b)},
+ ordB=m=>{const i=['Modelo','Heineken','Kof'].indexOf(m);return i<0?9:i},BRN={Heineken:'HNK'};
+ let first=true,y=M;
+ const np=()=>{doc.addPage();y=M},need=h=>{if(y+h>BOT)np()},tx=(s,x,yy,o)=>doc.text(String(s),x,yy,o);
+ rutas.forEach(ru=>{const rs=D.recs.filter(r=>r.ruta===ru&&!r.blank&&r.marca);if(!rs.length)return;
+  if(!first)doc.addPage();first=false;y=M;
+  const mun=!/cardel|costa/i.test(ru),cols=mun?[11,30,14,21,24]:[12,34,16,18],tot=cols.reduce((a,b)=>a+b,0),CW=cols.map(c=>c/tot*W),X=[M];CW.forEach((w,i)=>X.push(X[i]+w));
+  const hd=mun?['CR','TIENDA','MEDIDA','MEDIDA ORIGINAL','MUNICIPIO']:['CR','TIENDA','MEDIDA','MEDIDA ORIGINAL'];
+  // encabezado de la ruta
+  const bs=[...new Set(rs.map(r=>r.marca))].sort((a,b)=>(['Heineken','Modelo','Kof'].indexOf(a)+1||9)-(['Heineken','Modelo','Kof'].indexOf(b)+1||9)).map(b=>(BRN[b]||b).toUpperCase()).join(' + ');
+  doc.setFillColor(200,16,46);doc.rect(M,y,W,28,'F');doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(255);tx(ru.toUpperCase()+' · '+bs,M+6,y+19);y+=28;
+  doc.setFont('helvetica','italic');doc.setFontSize(10);doc.setTextColor(122,91,0);tx(new Set(rs.map(r=>r.cr)).size+' tiendas · '+rs.length+(rs.length===1?' espacio':' espacios'),M+2,y+13);y+=16+12;
+  // promociones
+  const pg=new Map();rs.forEach(r=>{const k=r.marca+'|'+(r.promo||'')+'|'+vig(r);if(!pg.has(k))pg.set(k,{marca:r.marca,promo:(r.promo||'').trim(),vig:vig(r),l:[]});pg.get(k).l.push(r)});
+  [...pg.values()].sort((a,b)=>ordB(a.marca)-ordB(b.marca)).forEach(g=>{
+   doc.setFont('helvetica','bold');doc.setFontSize(11);
+   const bt='PROMOCIÓN '+g.marca.toUpperCase()+' — '+g.l.length+(g.l.length===1?' espacio':' espacios')+(g.vig?' · Vigencia: '+g.vig:''),bl=doc.splitTextToSize(bt,W-12),bh=bl.length*13+8;
+   doc.setFont('helvetica','normal');doc.setFontSize(9);const pl=g.promo?doc.splitTextToSize(g.promo,W-8):[],ph=pl.length?pl.length*11+6:0;
+   need(bh+ph+14+RH*2);
+   doc.setFillColor(11,107,58);doc.rect(M,y,W,bh,'F');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(255);bl.forEach((s,i)=>tx(s,M+6,y+14+i*13));y+=bh;
+   if(pl.length){doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(0);pl.forEach((s,i)=>tx(s,M+4,y+11+i*11));y+=ph}
+   y+=8;
+   // medidas
+   const mg=new Map();g.l.forEach(r=>{const m=nm(r.medida),k=(r.tipo||'')+'|'+m;if(!mg.has(k))mg.set(k,{tipo:r.tipo||'',m,l:[]});mg.get(k).l.push(r)});
+   const tp=t=>/^pend/i.test(t)?1:0;
+   [...mg.values()].sort((a,b)=>tp(a.tipo)-tp(b.tipo)||(()=>{const p=nums(a.m),q=nums(b.m);for(let i=0;i<Math.max(p.length,q.length);i++){const d=(p[i]||0)-(q[i]||0);if(d)return d}return 0})()).forEach(m=>{
+    const head=()=>{doc.setFillColor(68,68,68);doc.setDrawColor(90);doc.setLineWidth(.5);doc.rect(M,y,W,RH,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(255);
+     hd.forEach((h,i)=>{doc.rect(X[i],y,CW[i],RH);tx(h,X[i]+4,y+11)});y+=RH};
+    need(14+RH*2);doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(0);tx('Medida '+m.m+' m · '+m.tipo+' ('+m.l.length+')',M+2,y+11);y+=14;head();
+    m.l.slice().sort((a,b)=>a.tienda.trim().localeCompare(b.tienda.trim(),'es')).forEach(r=>{
+     if(y+RH>BOT){np();head()}
+     const a=D.addr[r.cr]||{},v=[String(r.cr).trim(),r.tienda.trim(),nm(r.medida),nm(r.orig||r.medida)].concat(mun?[String(r.mpo||a.mpo||'').toUpperCase()]:[]);
+     doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(0);doc.setDrawColor(90);doc.setLineWidth(.5);
+     v.forEach((s,i)=>{doc.rect(X[i],y,CW[i],RH);tx(doc.splitTextToSize(s,CW[i]-8)[0]||'',X[i]+4,y+11)});y+=RH});
+    y+=10});
+   y+=6})});
+ const N=doc.getNumberOfPages();for(let i=1;i<=N;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(130);tx('Pág. '+i+' de '+N,PW-M,PHt-22,{align:'right'})}
+ return{doc,N}}
+async function makePdfMed(rutas){const{doc,N}=pdfMedDoc(rutas),d=new Date(),p=n=>String(n).padStart(2,'0'),name='Rutas_por_medida_y_promocion_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'.pdf',a=document.createElement('a');
+ a.href=URL.createObjectURL(doc.output('blob'));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1000);return'PDF descargado en tu dispositivo: '+name+' ('+N+' páginas)'}
 async function clearProgress(){if(((prompt('Esto borra TODO el avance de este celular: hechos, fotos, notas y motivos de "no realizado". Las rutas y tiendas no cambian.\nSi lo necesitas, genera antes el informe.\n\nEscribe BORRAR para confirmar:')||'').trim().toUpperCase())!=='BORRAR')return;
  await wipeProgress();let m='Avance borrado: ya puedes empezar de nuevo.';
  if(CLOUD&&admOk&&confirm('¿Borrar también el avance y las fotos guardados en la nube y en los celulares de los empleados? (Hazlo al empezar una campaña nueva; antes baja el Informe Excel del Seguimiento.)')){try{await cloudReset();m+=' También se borró en la nube; los celulares de empleados se limpian solos.'}catch(e){m+=' ⚠ No se pudo borrar en la nube: '+e.message}}
  $('st').textContent=m;render()}
 $('clr').onclick=clearProgress;
+$('pdfm').onclick=()=>{$('st').textContent='Generando PDF…';makePdfMed(D.rutas).then(m=>{$('st').textContent=m}).catch(e=>{$('st').textContent='No se pudo generar el PDF: '+e.message})};
 $('pdfb').onclick=()=>{$('st').textContent='Generando PDF…';makePdf(mainR()).then(m=>{$('st').textContent=m}).catch(e=>{$('st').textContent='No se pudo generar el PDF: '+e.message})};
 function updateMe(){if(!map)return;if(!me){if(meMk){meMk.remove();meMk=null}return}
  if(meMk)meMk.setLatLng([me.lat,me.lng]);else meMk=L.circleMarker([me.lat,me.lng],{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map)}
